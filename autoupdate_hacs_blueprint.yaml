@@ -8,9 +8,11 @@ blueprint:
   input:
     notify_device:
       name: Dispositivo di notifica
-      description: Seleziona il servizio di notifica del tuo smartphone (es. notify.mobile_app_lightbringer).
+      description: Seleziona l'entità di notifica del tuo smartphone (es. notify.mobile_app_lightbringer).
       selector:
-        action: {}
+        entity:
+          filter:
+            - domain: notify
     target_zone:
       name: Zona per il Titolo
       description: Seleziona la zona da cui estrarre il Friendly Name per personalizzare il titolo della notifica.
@@ -89,7 +91,9 @@ actions:
         value_template: >-
           {{ pending_updates_before | length > 0 or entities_needing_restart | length > 0 }}
     then:
-      - action: !input notify_device
+      - action: notify.send_message
+        target:
+          entity_id: !input notify_device
         data:
           title: "🔄 [{{ state_attr(chosen_zone, 'friendly_name') }}] Stato Aggiornamenti"
           message: >-
