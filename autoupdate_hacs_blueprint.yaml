@@ -3,7 +3,7 @@ blueprint:
   description: Installa gli aggiornamenti pendenti in modo pianificato e invia una notifica personalizzata indicando quali componenti richiedono un riavvio.
   domain: automation
   author: achelius
-  home_assistant:
+  homeassistant:
     min_version: "2024.1.0"
   input:
     notify_device:
