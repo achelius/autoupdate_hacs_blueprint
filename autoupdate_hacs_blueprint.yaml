@@ -2,14 +2,15 @@ blueprint:
   name: Autoupdate con Notifica Riavvio Specifico
   description: Installa gli aggiornamenti pendenti in modo pianificato e invia una notifica personalizzata indicando quali componenti richiedono un riavvio.
   domain: automation
+  author: achelius
+  home_assistant:
+    min_version: "2024.1.0"
   input:
     notify_device:
       name: Dispositivo di notifica
-      description: Seleziona il servizio di notifica del tuo smartphone (es. mobile_app_lightbringer).
+      description: Seleziona il servizio di notifica del tuo smartphone (es. notify.mobile_app_lightbringer).
       selector:
-        services:
-          filter:
-            integration: mobile_app
+        action: {}
     target_zone:
       name: Zona per il Titolo
       description: Seleziona la zona da cui estrarre il Friendly Name per personalizzare il titolo della notifica.
@@ -60,7 +61,6 @@ conditions:
 
 actions:
   - variables:
-      # Recupera l'entità zona scelta dall'input del blueprint
       chosen_zone: !input target_zone
       pending_updates_before: >-
         {{ states.update | selectattr('state', 'equalto', 'on') |
