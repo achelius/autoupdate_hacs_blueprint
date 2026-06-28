@@ -1,0 +1,107 @@
+blueprint:
+  name: Autoupdate con Notifica Riavvio Specifico
+  description: Installa gli aggiornamenti pendenti in modo pianificato e invia una notifica personalizzata indicando quali componenti richiedono un riavvio.
+  domain: automation
+  input:
+    notify_device:
+      name: Dispositivo di notifica
+      description: Seleziona il servizio di notifica del tuo smartphone (es. mobile_app_lightbringer).
+      selector:
+        services:
+          filter:
+            integration: mobile_app
+    target_zone:
+      name: Zona per il Titolo
+      description: Seleziona la zona da cui estrarre il Friendly Name per personalizzare il titolo della notifica.
+      default: zone.home
+      selector:
+        entity:
+          multiple: false
+          filter:
+            - domain: zone
+    update_time:
+      name: Orario di esecuzione
+      description: Scegli l'ora in cui avviare il processo di aggiornamento automatico.
+      default: "06:00:00"
+      selector:
+        time: {}
+    update_days:
+      name: Giorni di esecuzione
+      description: Seleziona i giorni della settimana in cui attivare l'automazione.
+      default:
+        - sun
+      selector:
+        select:
+          multiple: true
+          custom_value: false
+          options:
+            - label: Domenica
+              value: sun
+            - label: Lunedì
+              value: mon
+            - label: Martedì
+              value: tue
+            - label: Mercoledì
+              value: wed
+            - label: Giovedì
+              value: thu
+            - label: Venerdì
+              value: fri
+            - label: Sabato
+              value: sat
+
+triggers:
+  - trigger: time
+    at: !input update_time
+
+conditions:
+  - condition: time
+    weekday: !input update_days
+
+actions:
+  - variables:
+      # Recupera l'entità zona scelta dall'input del blueprint
+      chosen_zone: !input target_zone
+      pending_updates_before: >-
+        {{ states.update | selectattr('state', 'equalto', 'on') |
+        rejectattr('entity_id', 'match', '.*home_assistant_(core|super).*') |
+        map(attribute='entity_id') | list }}
+        
+  - if:
+      - condition: template
+        value_template: "{{ pending_updates_before | length > 0 }}"
+    then:
+      - action: update.install
+        alias: Install all pending updates
+        target:
+          entity_id: "{{ pending_updates_before }}"
+      - delay: "00:02:00"
+      
+  - variables:
+      entities_needing_restart: >-
+        {{ states.update | selectattr('attributes.release_summary', 'defined')
+
+        | selectattr('attributes.release_summary', 'eq', "<ha-alert alert-type='error'>Restart of Home Assistant required</ha-alert>") | 
+        map(attribute='entity_id') | list }}
+        
+  - if:
+      - condition: template
+        value_template: >-
+          {{ pending_updates_before | length > 0 or entities_needing_restart | length > 0 }}
+    then:
+      - action: !input notify_device
+        data:
+          title: "🔄 [{{ state_attr(chosen_zone, 'friendly_name') }}] Stato Aggiornamenti"
+          message: >-
+            {%- if entities_needing_restart | length > 0 -%}
+              ⚠️ Riavvio richiesto per: {{ entities_needing_restart | map('regex_replace', find='^update\\.(.+)_update$', replace='\\1') | join(', ') }}. 
+            {%- endif -%}
+            {%- if pending_updates_before | length > 0 -%}
+              ⚙️ Aggiornati: {{ pending_updates_before | map('regex_replace', find='^update\\.(.+)_update$', replace='\\1') | join(', ') }}.
+            {%- else -%}
+              Nessun nuovo aggiornamento avviato.
+            {%- endif -%}
+          data:
+            clickAction: "/config"
+
+mode: single
